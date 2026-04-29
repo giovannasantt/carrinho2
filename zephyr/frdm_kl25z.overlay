@@ -1,0 +1,26 @@
+/ {
+    sensores {
+        compatible = "gpio-keys";
+
+      sensor_ir1: sensor_ir1 {
+    gpios = <&gpioe 20 GPIO_ACTIVE_HIGH>;  /* muda para HIGH */
+};
+
+sensor_ir2: sensor_ir2 {
+    gpios = <&gpioe 21 GPIO_ACTIVE_HIGH>;  /* muda para HIGH */
+};
+    };
+
+    aliases {
+        sensor-ir1 = &sensor_ir1;
+        sensor-ir2 = &sensor_ir2;
+    };
+};
+
+&gpioe {
+    status = "okay";
+};
+
+&porte {
+    status = "okay";
+};
