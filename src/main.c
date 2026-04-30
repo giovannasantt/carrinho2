@@ -33,19 +33,7 @@ int main(void)
     // Inicializa o canal 0 do TPM2 para gerar sinal PWM na porta GPIOB_18
     // - modo TPM_PWM_H (nível alto durante o pulso)
     pwm_tpm_Ch_Init(TPM2, 0, TPM_PWM_H, GPIOB, 18);
-	pwm_tpm_Ch_Init(TPM2, 1, TPM_PWM_H, GPIOB, 19);
-
-    // Define o valor do duty cycle: nesse caso, duty_100 (LED quase desligado)
-     /*pwm_tpm_CnV(TPM2, 0, duty_100);
-	 pwm_tpm_CnV(TPM2, 0, duty_50);
-	 pwm_tpm_CnV(TPM2, 0, duty_75);
-	 pwm_tpm_CnV(TPM2, 0, duty_100);
-
-	 pwm_tpm_CnV(TPM2, 1, duty_100);
-	 pwm_tpm_CnV(TPM2, 1, duty_50);
-	 pwm_tpm_CnV(TPM2, 1, duty_75);
-	 pwm_tpm_CnV(TPM2, 1, duty_100);
-	 */
+    pwm_tpm_Ch_Init(TPM2, 1, TPM_PWM_H, GPIOB, 19);
     // Loop infinito
 
 	/*
@@ -67,55 +55,76 @@ int main(void)
     }
 
     return 0;
-}
-	*/
+}*/
 
 #include <zephyr/kernel.h>
 #include <zephyr/device.h>
 #include <zephyr/drivers/gpio.h>
 #include <pwm_z42.h>
 
-#define TPM_MODULE 1000
+static const struct gpio_dt_spec sensor_esq = GPIO_DT_SPEC_GET(DT_ALIAS(sensor_ir1), gpios);
+static const struct gpio_dt_spec sensor_dir = GPIO_DT_SPEC_GET(DT_ALIAS(sensor_ir2), gpios);
 
-// ✅ LOCAL 1: DEFINIR VARIÁVEIS DE ENTRADA
-// Aqui você receberia a velocidade (0-100%)
-uint16_t velocidade = 80;  // ex: 50% de velocidade
+#define TPM_MODULE          1000
+#define DUTY_VELOCIDADE     (TPM_MODULE * 80 / 100)
+#define DUTY_ZERO           0
 
-uint16_t duty_desligado  = TPM_MODULE; 
-uint16_t duty_50  = TPM_MODULE/2;
-uint16_t duty_100 = TPM_MODULE/10;
+/* Novos Pinos de Direção - PORTE */
+#define M1_IN1 2 // PTE2
+#define M1_IN2 3 // PTE3
+#define M2_IN1 4 // PTE4
+#define M2_IN2 5 // PTE5
 
-int main(void)
-{
-    pwm_tpm_Init(TPM2, TPM_PLLFLL, TPM_MODULE, TPM_CLK, PS_128, EDGE_PWM);
-    pwm_tpm_Ch_Init(TPM2, 0, TPM_PWM_H, GPIOA, 1);
-    pwm_tpm_Ch_Init(TPM2, 1, TPM_PWM_H, GPIOA, 2);
+int main(void){
+    // Instancia o PORTE para os motores e mantém o PWM no GPIOB
+    const struct device *port_e = DEVICE_DT_GET(DT_NODELABEL(gpioe));
 
-    const struct device *port_b = DEVICE_DT_GET(DT_NODELABEL(gpiob));
-    gpio_pin_configure(port_b, 0, GPIO_OUTPUT_INACTIVE);
-    gpio_pin_configure(port_b, 1, GPIO_OUTPUT_INACTIVE);
-    gpio_pin_configure(port_b, 2, GPIO_OUTPUT_INACTIVE);
-    gpio_pin_configure(port_b, 3, GPIO_OUTPUT_INACTIVE);
-
-    for (;;)
-    {
-        // ✅ LOCAL 2: CONVERTER VELOCIDADE PARA DUTY CYCLE
-        // Mapiar velocidade (0-100%) para duty_cycle (0-TPM_MODULE)
-        uint16_t duty_value = (velocidade * TPM_MODULE)/100;
-
-        gpio_pin_set(port_b, 0, 1);  // Direção Motor A
-        gpio_pin_set(port_b, 1, 0);
-        gpio_pin_set(port_b, 2, 1);  // Direção Motor B
-        gpio_pin_set(port_b, 3, 0);
-
-        // ✅ LOCAL 3: USAR O VALOR CONVERTIDO
-        pwm_tpm_CnV(TPM2, 0, duty_value);  // Aplicar velocidade Motor A
-        pwm_tpm_CnV(TPM2, 1, duty_value);  // Aplicar velocidade Motor B
-
-
-
-        k_msleep(100);
+    if (!device_is_ready(port_e)) {
+        printk("ERRO: PORTE não está pronto\n");
+        return -1;
     }
+    
+    /* Configuração do PWM (Mantido no TPM2 / PTB18 e PTB19) */
+    pwm_tpm_Init(TPM2,  TPM_PLLFLL, TPM_MODULE, TPM_CLK, PS_128, EDGE_PWM);
+    pwm_tpm_Ch_Init(TPM2, 0, TPM_PWM_H, GPIOB, 18); // PWM Motor Esq
+    pwm_tpm_Ch_Init(TPM2, 1, TPM_PWM_H, GPIOB, 19); // PWM Motor Dir
 
-    return 0;
+    /* Configuração dos pinos de direção no PORTE */
+    gpio_pin_configure(port_e, M1_IN1, GPIO_OUTPUT_INACTIVE);
+    gpio_pin_configure(port_e, M1_IN2, GPIO_OUTPUT_INACTIVE);
+    gpio_pin_configure(port_e, M2_IN1, GPIO_OUTPUT_INACTIVE);
+    gpio_pin_configure(port_e, M2_IN2, GPIO_OUTPUT_INACTIVE);
+
+    gpio_pin_configure_dt(&sensor_esq, GPIO_INPUT);
+    gpio_pin_configure_dt(&sensor_dir, GPIO_INPUT);
+
+    while (1) {
+        int leitura_esq = gpio_pin_get_dt(&sensor_esq);
+        int leitura_dir = gpio_pin_get_dt(&sensor_dir);
+        
+        // --- MOTOR ESQUERDO ---
+        if (leitura_esq == 1) { // Se PRETO → gira
+            gpio_pin_set(port_e, M1_IN1, 1);
+            gpio_pin_set(port_e, M1_IN2, 0);
+            pwm_tpm_CnV(TPM2, 0, DUTY_VELOCIDADE);
+        } else {                // Se BRANCO → para
+            gpio_pin_set(port_e, M1_IN1, 0);
+            gpio_pin_set(port_e, M1_IN2, 0); 
+            pwm_tpm_CnV(TPM2, 0, DUTY_ZERO);
+        }
+        
+        // --- MOTOR DIREITO ---
+        if (leitura_dir == 1) { // Se PRETO → gira
+            gpio_pin_set(port_e, M2_IN1, 1);
+            gpio_pin_set(port_e, M2_IN2, 0);
+            pwm_tpm_CnV(TPM2, 1, DUTY_VELOCIDADE);
+        } else {                // Se BRANCO → para
+            gpio_pin_set(port_e, M2_IN1, 0); 
+            gpio_pin_set(port_e, M2_IN2, 0); 
+            pwm_tpm_CnV(TPM2, 1, DUTY_ZERO);
+        }
+        
+        // Otimização: Delay reduzido de 100ms para 20ms para leitura mais ágil e frenagem imediata
+        k_msleep(20); 
+    }
 }

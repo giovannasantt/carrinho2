@@ -5,3 +5,4 @@ include($ENV{ZEPHYR_BASE}/cmake/app/boilerplate.cmake NO_POLICY_SCOPE)
 project(blinky)
 
 target_sources(app PRIVATE ../src/main.c)
+target_sources(app PRIVATE ../lib/pwm/pwm_z42.c)
