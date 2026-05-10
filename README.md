@@ -1,3 +1,4 @@
+
 # 🏎️ Projeto: Carrinho Seguidor de Linha 
 
 **Disciplina:** Microcontroladores  
@@ -31,20 +32,27 @@ Para o funcionamento correto, a placa **FRDM-KL25Z** coordena os seguintes compo
 ### 3.1 Integração de Biblioteca PWM
 Nesta fase inicial, configuramos os módulos TPM para gerar sinais de PWM com período definido por `TPM_MODULE = 3749`. Isso permitiu o controle preciso da velocidade dos motores através do ajuste do *duty cycle* (ex: 2800 pulsos ativos para ~74.7% de potência).
 * **Status:** Concluído sem intercorrências.
-* **Vídeo:** 
+* **Vídeo:** https://github.com/user-attachments/assets/8e635a45-4005-4afd-8d76-e8f998f44a96
+
+
+
+
 ### 3.2 Acionamento da Ponte H e Ajustes Físicos
 Enfrentamos dificuldades com o hardware da Ponte H e a estabilidade das conexões. 
 * **Desafio:** Instabilidade no acionamento e problemas de contato.
 * **Solução:** Realizamos ajustes na estrutura física e garantimos o **GND comum** entre a bateria de tração (6-9V) e a placa lógica
 . Sem o terra comum, os sinais lógicos não seriam interpretados corretamente.
-* **Vídeo:**
+* **Vídeo:** https://github.com/user-attachments/assets/f7b4bf88-da60-4909-8ed8-1d590e859e3c
+
+
 
 ### 3.3 Integração Final (Controle Digital)
 A etapa final uniu a lógica de navegação com os sensores em tempo real.
 * **Compensação via Código:** Para lidar com as variações de torque da Ponte H, implementamos uma compensação lógica para equilibrar os motores.
 * **Calibração de Sensores:** O maior desafio foi a calibração dos sensores infravermelhos (IR) para lidar com a reflexão da luz e a largura da linha.
 * **Sensor Ultrassônico:** Implementado via **Input Capture** e interrupções (ISR) para maior precisão. A distância é calculada por interpolação linear para compensar latências de hardware.
-* **Vídeo Final:** 
+* **Vídeo Final:** https://github.com/user-attachments/assets/a02caa82-54d2-4b02-904d-3d39b45f5df4
+
 
 ---
 
